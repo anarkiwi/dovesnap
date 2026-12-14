@@ -10,7 +10,7 @@ require (
 	github.com/iqtlabs/faucetconfrpc v1.0.2
 	github.com/kenshaw/baseconv v0.1.1
 	github.com/moby/moby/api v1.57.1
-	github.com/moby/moby/client v0.6.3
+	github.com/moby/moby/client v0.6.4
 	github.com/sirupsen/logrus v1.10.2
 	github.com/vishvananda/netlink v1.3.1
 	google.golang.org/grpc v1.85.1
