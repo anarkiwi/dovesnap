@@ -2,52 +2,40 @@ name: buildx
 
 on:
   push:
-    branches: main
-    tags: 'v*'
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+  packages: write
 
 jobs:
   buildx:
-
     runs-on: ubuntu-latest
-
+    timeout-minutes: 120
     steps:
-    - uses: actions/checkout@v7
-    - name: Get the version
-      id: get_version
-      run: echo ::set-output name=VERSION::$(echo $GITHUB_REF | cut -d / -f 3)
-    - name: Change for main
-      id: change_version
-      run: if [ "${{ steps.get_version.outputs.VERSION }}" == "main" ]; then echo ::set-output name=VERSION::latest; else echo ::set-output name=VERSION::${{ steps.get_version.outputs.VERSION }}; fi
-    - name: Set up qemu
-      uses: docker/setup-qemu-action@v4
-      with:
-        platforms: all
-    - name: Set up Docker Buildx
-      id: buildx
-      uses: docker/setup-buildx-action@v4
-      with:
-        version: latest
-    - name: Docker Login
-      env:
-        DOCKER_PASSWORD: ${{ secrets.DOCKER_TOKEN }}
-      run: |
-        echo "${DOCKER_PASSWORD}" | docker login --username "${{ secrets.DOCKER_USERNAME }}" --password-stdin
-      if: github.repository == 'iqtlabs/dovesnap' && github.event_name == 'push'
-
-    - name: Build and push platforms
-      env:
-        DOCKER_CLI_EXPERIMENTAL: enabled
-      run: |
-        cd openvswitch && \
-        docker buildx build \
-          --platform linux/amd64,linux/arm64 \
-          --push \
-          --file Dockerfile \
-          -t iqtlabs/openvswitch:v$(grep 'ENV OVS_VERSION' Dockerfile|grep -oE '[0-9\.]+') . && \
-        cd .. && \
-        docker buildx build \
-          --platform linux/amd64,linux/arm64 \
-          --push \
-          --file Dockerfile \
-          -t iqtlabs/dovesnap:${{ steps.change_version.outputs.VERSION }} .
-      if: github.repository == 'iqtlabs/dovesnap' && github.event_name == 'push'
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          [ "$GITHUB_REF_NAME" = main ] && tag=latest || tag=$GITHUB_REF_NAME
+          echo "dovesnap=$tag" >> "$GITHUB_OUTPUT"
+          echo "ovs=v$(sed -n 's/^ENV OVS_VERSION //p' openvswitch/Dockerfile)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: openvswitch
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/openvswitch:${{ steps.version.outputs.ovs }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/dovesnap:${{ steps.version.outputs.dovesnap }}

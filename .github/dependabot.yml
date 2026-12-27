@@ -2,18 +2,42 @@
 version: 2
 updates:
   - package-ecosystem: "pip"
-    directory: "/"
+    directories: ["/"]
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      pip:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: "docker"
-    directory: "/"
+    directories: ["/", "/openvswitch"]
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      docker:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: "gomod"
-    directory: "/"
+    directories: ["/"]
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      gomod:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories: ["/"]
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

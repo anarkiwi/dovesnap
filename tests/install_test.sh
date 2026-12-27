@@ -13,5 +13,5 @@ sudo modprobe openvswitch && \
   sudo update-alternatives --set iptables /usr/sbin/iptables-legacy && \
   sudo apt-get update && sudo apt-get install docker-ce docker-ce-cli containerd.io && \
   sudo service docker restart && \
-  cd openvswitch && docker build -f Dockerfile . -t iqtlabs/openvswitch:v3.2.1 && cd .. && \
+  docker build openvswitch -t "iqtlabs/openvswitch:v$(sed -n 's/^ENV OVS_VERSION //p' openvswitch/Dockerfile)" && \
   sudo ip link && sudo ip addr

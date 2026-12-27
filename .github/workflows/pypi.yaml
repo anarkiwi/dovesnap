@@ -18,7 +18,7 @@ jobs:
       with:
         python-version: '3.13'
     - name: Install Poetry
-      uses: snok/install-poetry@v1
+      uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1
       with:
         virtualenvs-create: false
         virtualenvs-in-project: false
@@ -27,5 +27,5 @@ jobs:
       run: |
        poetry build && poetry install
     - name: Publish to PyPI (trusted publisher OIDC)
-      uses: pypa/gh-action-pypi-publish@release/v1
+      uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
       if: github.repository == 'anarkiwi/dovesnap' && github.event_name == 'push' && startsWith(github.event.ref, 'refs/tags')
