@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 env:
   POETRY_VERSION: 1.8.1
 
@@ -13,192 +16,67 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  lint:
+    uses: ./.github/workflows/golangci-lint.yml
   gofmt:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Install Poetry
-        uses: snok/install-poetry@v1
+      - uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1
         with:
           virtualenvs-create: false
           virtualenvs-in-project: false
           version: ${{ env.POETRY_VERSION }}
-      - name: poetry install
-        run: |
-          poetry build && poetry install
-      - name: go format and pytype
-        run: ./tests/codecheck.sh
-  standalone_noconfig_int_test:
+      - run: poetry build && poetry install
+      - run: ./tests/codecheck.sh
+  integration:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [standalone_noconfig, standalone, standalone_2, standalone_routed, stack, mirrorbridge, dhcp, vlan_config]
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      - name: Install Poetry
-        uses: snok/install-poetry@v1
+      - uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1
         with:
           virtualenvs-create: false
           virtualenvs-in-project: false
           version: ${{ env.POETRY_VERSION }}
-      - name: poetry install
-        run: |
-          poetry build && poetry install
-      - name: standalone_noconfig_int_test
-        run: |
-          ./tests/install_test.sh && timeout 600 ./tests/test_dovesnap_standalone_noconfig.sh
-  standalone_int_test:
+      - run: poetry build && poetry install
+      - run: ./tests/install_test.sh
+      - run: timeout 900 ./tests/test_dovesnap_${{ matrix.suite }}.sh
+  ci:
+    if: always()
+    needs: [lint, gofmt, integration]
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - name: Install Poetry
-        uses: snok/install-poetry@v1
-        with:
-          virtualenvs-create: false
-          virtualenvs-in-project: false
-          version: ${{ env.POETRY_VERSION }}
-      - name: poetry install
-        run: |
-          poetry build && poetry install
-      - name: standalone_int_test
-        run: |
-          ./tests/install_test.sh && timeout 600 ./tests/test_dovesnap_standalone.sh
-  standalone2_int_test:
+      - run: '[ "${{ contains(needs.*.result, ''failure'') || contains(needs.*.result, ''cancelled'') || contains(needs.*.result, ''skipped'') }}" = false ]'
+  dependabot-automerge:
+    needs: ci
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - name: Install Poetry
-        uses: snok/install-poetry@v1
-        with:
-          virtualenvs-create: false
-          virtualenvs-in-project: false
-          version: ${{ env.POETRY_VERSION }}
-      - name: poetry install
-        run: |
-          poetry build && poetry install
-      - name: standalone_int_test2
-        run: |
-          ./tests/install_test.sh && timeout 600 ./tests/test_dovesnap_standalone_2.sh
-  standalone_routed_int_test:
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - name: Install Poetry
-        uses: snok/install-poetry@v1
-        with:
-          virtualenvs-create: false
-          virtualenvs-in-project: false
-          version: ${{ env.POETRY_VERSION }}
-      - name: poetry install
-        run: |
-          poetry build && poetry install
-      - name: standalone_routed_int_test
-        run: |
-          ./tests/install_test.sh && timeout 600 ./tests/test_dovesnap_standalone_routed.sh
-  stack_int_test:
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - name: Install Poetry
-        uses: snok/install-poetry@v1
-        with:
-          virtualenvs-create: false
-          virtualenvs-in-project: false
-          version: ${{ env.POETRY_VERSION }}
-      - name: poetry install
-        run: |
-          poetry build && poetry install
-      - name: stack_int_test
-        run: |
-          ./tests/install_test.sh && timeout 600 ./tests/test_dovesnap_stack.sh
-  mirrorbridge_int_test:
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - name: Install Poetry
-        uses: snok/install-poetry@v1
-        with:
-          virtualenvs-create: false
-          virtualenvs-in-project: false
-          version: ${{ env.POETRY_VERSION }}
-      - name: poetry install
-        run: |
-          poetry build && poetry install
-      - name: mirrorbridge_int_test
-        run: |
-          ./tests/install_test.sh && timeout 600 ./tests/test_dovesnap_mirrorbridge.sh
-  dhcp_int_test:
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - name: Install Poetry
-        uses: snok/install-poetry@v1
-        with:
-          virtualenvs-create: false
-          virtualenvs-in-project: false
-          version: ${{ env.POETRY_VERSION }}
-      - name: poetry install
-        run: |
-          poetry build && poetry install
-      - name: dhcp_int_test
-        run: |
-          ./tests/install_test.sh && ./tests/test_dovesnap_dhcp.sh
-
-  vlan_config_test:
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - name: Install Poetry
-        uses: snok/install-poetry@v1
-        with:
-          virtualenvs-create: false
-          virtualenvs-in-project: false
-          version: ${{ env.POETRY_VERSION }}
-      - name: poetry install
-        run: |
-          poetry build && poetry install
-      - name: vlan_config_test
-        run: |
-          ./tests/install_test.sh && timeout 600 ./tests/test_dovesnap_vlan_config.sh
+      - id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      # GITHUB_TOKEN cannot merge changes to workflow files.
+      - if: >-
+          steps.meta.outputs.package-ecosystem != 'github_actions' &&
+          steps.meta.outputs.update-type != 'version-update:semver-major'
+        run: gh pr merge --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
